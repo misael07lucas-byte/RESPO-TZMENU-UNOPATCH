@@ -1,0 +1,172 @@
+-- LocalScript - StarterPlayerScripts
+
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local LocalPlayer = Players.LocalPlayer
+local Camera = workspace.CurrentCamera
+
+-- GUI
+local ScreenGui = Instance.new("ScreenGui", LocalPlayer:WaitForChild("PlayerGui"))
+ScreenGui.Name = "ModMenu"
+
+-- Botão abrir/fechar
+local OpenButton = Instance.new("TextButton", ScreenGui)
+OpenButton.Size = UDim2.new(0, 60, 0, 60)
+OpenButton.Position = UDim2.new(0, 20, 0.8, 0)
+OpenButton.Text = "≡"
+OpenButton.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+OpenButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+OpenButton.Font = Enum.Font.GothamBold
+OpenButton.TextSize = 24
+OpenButton.Draggable = true
+Instance.new("UICorner", OpenButton).CornerRadius = UDim.new(1, 0)
+
+-- Menu principal
+local MainFrame = Instance.new("Frame", ScreenGui)
+MainFrame.Size = UDim2.new(0, 260, 0, 220)
+MainFrame.Position = UDim2.new(0.5, -130, 0.5, -110)
+MainFrame.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
+MainFrame.Visible = false
+Instance.new("UICorner", MainFrame).CornerRadius = UDim.new(0, 15)
+
+-- Título
+local Title = Instance.new("TextLabel", MainFrame)
+Title.Size = UDim2.new(1, 0, 0, 40)
+Title.Text = "TZ HUB 👑"
+Title.BackgroundTransparency = 1
+Title.TextColor3 = Color3.fromRGB(255, 255, 255)
+Title.Font = Enum.Font.GothamBold
+Title.TextSize = 20
+
+-- Botões
+local function createButton(name, posY)
+	local btn = Instance.new("TextButton", MainFrame)
+	btn.Size = UDim2.new(0.8, 0, 0, 40)
+	btn.Position = UDim2.new(0.1, 0, posY, 0)
+	btn.Text = name .. ": OFF"
+	btn.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+	btn.TextColor3 = Color3.fromRGB(255, 255, 255)
+	btn.Font = Enum.Font.GothamBold
+	btn.TextSize = 18
+	Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 10)
+	return btn
+end
+
+local ESPButton = createButton("ESP", 0.25)
+local AimLockButton = createButton("AimLock", 0.5)
+local NoClipButton = createButton("NoClip", 0.75)
+
+-- Tween abrir/fechar
+local function toggleMenu()
+	if MainFrame.Visible then
+		local tweenOut = TweenService:Create(MainFrame, TweenInfo.new(0.3), {Size = UDim2.new(0,0,0,0)})
+		tweenOut:Play()
+		tweenOut.Completed:Connect(function() MainFrame.Visible = false end)
+	else
+		MainFrame.Size = UDim2.new(0,0,0,0)
+		MainFrame.Visible = true
+		TweenService:Create(MainFrame, TweenInfo.new(0.35, Enum.EasingStyle.Back), {Size = UDim2.new(0,260,0,220)}):Play()
+	end
+end
+OpenButton.MouseButton1Click:Connect(toggleMenu)
+
+-- ESP
+local espEnabled = false
+ESPButton.MouseButton1Click:Connect(function()
+	espEnabled = not espEnabled
+	if espEnabled then
+		ESPButton.Text = "ESP: ON"
+		ESPButton.BackgroundColor3 = Color3.fromRGB(0,150,0)
+		for _,plr in pairs(Players:GetPlayers()) do
+			if plr ~= LocalPlayer and plr.Character then
+				local hl = Instance.new("Highlight", plr.Character)
+				hl.FillColor = Color3.fromRGB(255,0,0)
+				hl.OutlineColor = Color3.fromRGB(255,0,0)
+				hl.Name = "ESP_Highlight"
+			end
+		end
+	else
+		ESPButton.Text = "ESP: OFF"
+		ESPButton.BackgroundColor3 = Color3.fromRGB(40,40,40)
+		for _,plr in pairs(Players:GetPlayers()) do
+			if plr.Character and plr.Character:FindFirstChild("ESP_Highlight") then
+				plr.Character.ESP_Highlight:Destroy()
+			end
+		end
+	end
+end)
+
+Players.PlayerAdded:Connect(function(plr)
+	plr.CharacterAdded:Connect(function(char)
+		if espEnabled then
+			local hl = Instance.new("Highlight", char)
+			hl.FillColor = Color3.fromRGB(255,0,0)
+			hl.OutlineColor = Color3.fromRGB(255,0,0)
+			hl.Name = "ESP_Highlight"
+		end
+	end)
+end)
+
+-- AimLock
+local aimlockEnabled = false
+local function getClosestPlayer()
+	local closest, dist = nil, math.huge
+	for _,plr in pairs(Players:GetPlayers()) do
+		if plr ~= LocalPlayer and plr.Character and plr.Character:FindFirstChild("HumanoidRootPart") then
+			local pos, onScreen = Camera:WorldToViewportPoint(plr.Character.HumanoidRootPart.Position)
+			if onScreen then
+				local mag = (Vector2.new(pos.X,pos.Y) - UserInputService:GetMouseLocation()).Magnitude
+				if mag < dist then
+					dist = mag
+					closest = plr
+				end
+			end
+		end
+	end
+	return closest
+end
+
+AimLockButton.MouseButton1Click:Connect(function()
+	aimlockEnabled = not aimlockEnabled
+	if aimlockEnabled then
+		AimLockButton.Text = "AimLock: ON"
+		AimLockButton.BackgroundColor3 = Color3.fromRGB(0,150,0)
+	else
+		AimLockButton.Text = "AimLock: OFF"
+		AimLockButton.BackgroundColor3 = Color3.fromRGB(40,40,40)
+	end
+end)
+
+RunService.RenderStepped:Connect(function()
+	if aimlockEnabled then
+		local target = getClosestPlayer()
+		if target and target.Character and target.Character:FindFirstChild("HumanoidRootPart") then
+			Camera.CFrame = CFrame.new(Camera.CFrame.Position, target.Character.HumanoidRootPart.Position)
+		end
+	end
+end)
+
+-- NoClip
+local noclipEnabled = false
+NoClipButton.MouseButton1Click:Connect(function()
+	noclipEnabled = not noclipEnabled
+	if noclipEnabled then
+		NoClipButton.Text = "NoClip: ON"
+		NoClipButton.BackgroundColor3 = Color3.fromRGB(0,150,0)
+	else
+		NoClipButton.Text = "NoClip: OFF"
+		NoClipButton.BackgroundColor3 = Color3.fromRGB(40,40,40)
+	end
+end)
+
+RunService.Stepped:Connect(function()
+	if noclipEnabled and LocalPlayer.Character then
+		for _, part in pairs(LocalPlayer.Character:GetDescendants()) do
+			if part:IsA("BasePart") and part.CanCollide then
+				part.CanCollide = false
+			end
+		end
+	end
+end)
